@@ -1,6 +1,6 @@
 ---
 name: activationking
-description: Use the ActivationKing MCP tools to read the user's events, guest sessions, stats and credits, to read or change event settings (kiosk screen texts, colors, timings, AI and sharing options) and white label branding, to remote-control a running booth (start, pause, resume, pick choices, fill forms, send it a photo or video), and to read or write Ops Calendar companies, event jobs and deals (for example importing a deal from a CRM as an Ops job). Use when the user mentions ActivationKing, their events or sessions, AI credits, event or kiosk settings, white label or branding, controlling or driving a booth remotely, Ops Calendar, or wants to push jobs, clients or deals into Ops.
+description: Use the ActivationKing MCP tools to read the user's events, guest sessions, stats and credits, to read or change event settings (kiosk screen texts, colors, timings, AI and sharing options) and white label branding, to remote-control a running booth (start, pause, resume, pick choices, fill forms, send it a photo or video), to read or write Ops Calendar companies, event jobs and deals (for example importing a deal from a CRM as an Ops job), and to list, download or upload a job's files (reels / after-event videos, setup photos, branding, documents). Use when the user mentions ActivationKing, their events or sessions, AI credits, event or kiosk settings, white label or branding, controlling or driving a booth remotely, Ops Calendar, or wants to push jobs, clients or deals into Ops, or get or attach Ops job files.
 ---
 
 # ActivationKing
@@ -19,6 +19,7 @@ The `activationking` MCP server exposes the user's own ActivationKing data. Full
 - Guest visits: `list_event_sessions`, `get_session` (with result photo/video links).
 - Credits: `get_credit_balance`.
 - Ops: `ops_list_companies`, `ops_get_company`, `ops_list_jobs` (optional `from`/`to` in UTC), `ops_get_job`, `ops_get_deal`.
+- Ops files: `ops_list_job_files` (one job) and `ops_list_files` (change feed across all jobs); see *Ops files* below.
 
 ## Event settings
 
@@ -60,6 +61,14 @@ The `activationking` MCP server exposes the user's own ActivationKing data. Full
 - A company that is used by a job can't be deleted; archive it with `ops_save_company` (`isArchived: true`) instead.
 - Times are UTC.
 
+## Ops files
+
+- Categories: `reels` (the after-event video; "after movie" in Ops), `setup`, `work`, `branding`, `frame`, `app-installer`, `other`. Kinds: `video`, `image`, `document`. Use them as filters; don't invent other values.
+- `ops_list_job_files(organizationId, jobId, category?, kind?)`: every file of one job.
+- `ops_list_files(organizationId, since?, category?, kind?, cursor?, limit?)`: files added, changed or removed across all jobs, oldest change first. Removed files have `deletedAt`; don't offer them for download. Pass `nextCursor` back as `cursor` until it is `null`, and don't fetch more pages than the user needs. For "the reels videos since X" use `category: "reels"` with `since`.
+- Each file has `downloadUrl` (CDN, Range requests, doesn't expire), `name`, `mimeType`, `size`, `durationSeconds`, `width`, `height`, `uploadedAt`, `uploadedBy`, `note`, `sha256`. Give the user the `downloadUrl`; don't download large videos into the conversation.
+- `ops_upload_job_file` writes: **confirm first** (organization, job, file, category). Pass a public `https` url or base64 data, and `fileName` with the right extension (it decides the type); optional `category`, `note`. `branding`, `frame` and `app-installer` need the job's `productLineId`; `app-installer` takes only `.zip`, `.msix`, `.dmg`. Limits: photos 50 MB, videos 250 MB, documents 100 MB. Not idempotent: don't resend after a slow reply; list the job's files first to see whether it arrived.
+
 ## Errors
 
 - `401` / missing key / the server shows as failed: the API key is missing, mistyped or revoked. With the Claude Code plugin the user fixes it with `/plugin configure activationking@activationking`; with other clients, in the client's MCP config (usually the `ACTIVATIONKING_API_KEY` environment variable). Keys are created at https://activationking.com/dashboard/api-keys.
@@ -68,6 +77,7 @@ The `activationking` MCP server exposes the user's own ActivationKing data. Full
 - `403 operator_disabled`: operator control is off for the booth's event.
 - `409 booth_offline` / `booth_moved` / `not_waiting_for_media`: the booth is offline (or connected to another environment, such as a test build), moved to another event, or isn't asking for media; read the booth again.
 - `504 booth_timeout` / `502 booth_unreachable`: the booth didn't answer in time. Read the screen before trying again; the command may have run. If the screen (`stateVersion`) didn't change and a second try also times out, stop and tell the user the booth isn't responding (check that the app is open, on the current release and connected to the live service; an old `lastUpdatedAt` is a hint) instead of retrying.
+- `400 invalid_request` / `invalid_cursor` (Ops files): a parameter is wrong or the cursor is no longer valid; start the feed again from `since`.
 - `400 invalid_file` / `wrong_media_type` / `upload_rejected`, `502 upload_failed`: the media file couldn't be used (no url or base64, bad url, content isn't a valid image or video, wrong type for the request, too large).
 - `400 action_not_available` / `invalid_choice` / `invalid_fields`: the command doesn't match the current screen; the message lists what is valid. Read the screen and pick from it.
 - `402`: no active subscription for the feature (e.g. the organization has no Ops Calendar subscription).

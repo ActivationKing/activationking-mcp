@@ -2,7 +2,7 @@
 
 Connect your AI assistant to your [ActivationKing](https://activationking.com) account.
 
-ActivationKing runs photo booths, AI experiences and games at live events. This MCP server lets an AI agent (Claude, Cursor, and other MCP clients) read **your own** ActivationKing data, change your **event settings** and **white label branding**, **remote-control your booths**, and manage your **Ops Calendar**: look up events and guest sessions, check credits, adjust a kiosk's screen texts, colors and timings, start, pause or drive a running booth and send it a photo, and create or update companies, event jobs and deals, for example to push a deal won in your CRM straight into Ops as a job.
+ActivationKing runs photo booths, AI experiences and games at live events. This MCP server lets an AI agent (Claude, Cursor, and other MCP clients) read **your own** ActivationKing data, change your **event settings** and **white label branding**, **remote-control your booths**, and manage your **Ops Calendar**: look up events and guest sessions, check credits, adjust a kiosk's screen texts, colors and timings, start, pause or drive a running booth and send it a photo, create or update companies, event jobs and deals, for example to push a deal won in your CRM straight into Ops as a job, and list, download and upload a job's files, such as the after-event reels video.
 
 | | |
 |---|---|
@@ -143,6 +143,8 @@ Try prompts like:
 - "On the *Summer Launch* booth, start a photo session and send it this picture: https://example.com/photo.jpg"
 - "Create this CRM deal as an Ops job: client Acme, photo booth, 14–15 March in Berlin, price 2,400 EUR."
 - "Move the Acme job's deal to *Won* and add a line for an extra print station."
+- "Get the download links of the reels videos added to Ops since Monday."
+- "Attach this setup photo to the Acme job: https://example.com/setup.jpg"
 
 ### Tools
 
@@ -155,8 +157,8 @@ The authoritative, always up-to-date list with every parameter is in [llms.txt](
 | Event settings | `get_settings_catalog`, `get_event_settings`, `update_event_settings` (writes) |
 | White label | `get_white_label`, `update_white_label` (writes) |
 | Remote control | `list_remote_booths`, `get_remote_booth`, `send_remote_command` (writes), `upload_remote_media` (writes) |
-| Ops Calendar (read) | `ops_reference_data`, `ops_list_companies`, `ops_get_company`, `ops_list_jobs`, `ops_get_job`, `ops_get_deal` |
-| Ops Calendar (write) | `ops_save_company`, `ops_save_job`, `ops_update_deal`, `ops_delete_company`, `ops_delete_job` |
+| Ops Calendar (read) | `ops_reference_data`, `ops_list_companies`, `ops_get_company`, `ops_list_jobs`, `ops_get_job`, `ops_get_deal`, `ops_list_job_files`, `ops_list_files` |
+| Ops Calendar (write) | `ops_save_company`, `ops_save_job`, `ops_update_deal`, `ops_delete_company`, `ops_delete_job`, `ops_upload_job_file` |
 
 How the event settings tools work:
 
@@ -192,6 +194,15 @@ How the Ops tools work:
 - **New jobs open a deal automatically;** use `ops_update_deal` to set its status, currency and price lines.
 - **Permissions** follow your role in the organization (for example, deals need Deal.View / Deal.Edit). The organization needs an Ops Calendar subscription; without one, Ops tools return an error.
 - **Write tools are annotated** (`readOnlyHint` / `destructiveHint`), so MCP clients ask for confirmation before calling them.
+
+How the Ops file tools work:
+
+- **Categories:** `reels` (the after-event video), `setup`, `work`, `branding`, `frame`, `app-installer`, `other`. **Kinds:** `video`, `image`, `document`. Both are optional filters.
+- **One job:** `ops_list_job_files` returns all files of a job (photos, videos, documents).
+- **Everything that changed:** `ops_list_files` is a change feed across all jobs of the organization: files added, changed or removed (removed files carry `deletedAt`), oldest change first. Pass `since` to start from a time, then pass `nextCursor` back as `cursor` until it is `null`. Example: `ops_list_files(category: "reels", since: ...)` collects the new reels videos.
+- **Download:** every file has a `downloadUrl` (CDN, supports Range requests). It doesn't expire (`downloadUrlExpiresAt` is `null`). Other fields: `name`, `mimeType`, `size`, `durationSeconds`, `width`, `height`, `uploadedAt`, `uploadedBy`, `note`, `sha256` (base64).
+- **Upload:** `ops_upload_job_file` adds a file to a job from a public `https` url or as base64, with a `fileName` whose extension decides the type, plus optional `category` and `note`. `branding`, `frame` and `app-installer` also need the job's `productLineId`; `app-installer` accepts only `.zip`, `.msix` and `.dmg`. Limits: photos 50 MB, videos 250 MB, documents 100 MB. Uploads aren't idempotent: calling it twice adds the file twice.
+- The REST equivalents are under *Ops* in the [OpenAPI](https://api.activationking.com/openapi/v1.json): `GET` and `POST /v1/ops/jobs/{id}/files`, `GET /v1/ops/files` (with the `X-Organization-Id` header).
 
 ## Security
 
