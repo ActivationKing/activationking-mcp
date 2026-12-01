@@ -16,7 +16,7 @@ This repository holds the connection guide, a Claude Code plugin and the MCP Reg
 
 ## 1. Choose how to sign in
 
-- **Claude (claude.ai, Claude Desktop, mobile) and ChatGPT:** no key needed. You add the server as a connector and sign in with your ActivationKing account; see [Claude: connector](#claude-claudeai-claude-desktop-mobile-connector).
+- **Claude (claude.ai, Claude Desktop, mobile) and ChatGPT:** no key needed. You add the server as a connector (Claude) or custom plugin (ChatGPT) and sign in with your ActivationKing account; see [Claude: connector](#claude-claudeai-claude-desktop-mobile-connector) and [ChatGPT](#chatgpt).
 - **Claude Code, Cursor and other clients:** use a personal API key (below). Claude Code can also sign in with your account instead (see [Claude Code: server only](#claude-code-server-only)).
 
 ### Get an API key
@@ -128,7 +128,16 @@ Any client that supports Streamable HTTP with a custom header works: point it at
 
 ### ChatGPT
 
-Add `https://api.activationking.com/mcp` as a custom connector (in ChatGPT's connector or developer mode settings, depending on your plan) and sign in with your ActivationKing account when asked.
+No key needed: you add the server as a custom plugin and sign in with your ActivationKing account. Custom MCP servers are available on ChatGPT plans that allow them (if you don't see the option, check your plan or ask your workspace admin).
+
+1. In ChatGPT open **Plugins** (left sidebar), then **Add > Add custom MCP server**.
+2. Name: `ActivationKing`, Connection: **Server URL** `https://api.activationking.com/mcp`, Authentication: **OAuth**.
+3. Optional: open **Advanced OAuth settings** to check what ChatGPT discovered: registration method *Dynamic Client Registration (DCR)*, default scope `mcp`, and the authorization, token and registration URLs on activationking.com / api.activationking.com. You don't need to change anything.
+4. Tick **I understand and want to continue** and click **Create as a plugin**.
+5. Click **Continue to ActivationKing**. activationking.com opens: sign in if asked, check the account shown and click **Connect & Continue**. You return to ChatGPT and *ActivationKing* appears under **Installed**.
+6. Open the plugin and click **Try in chat**, or type `@ActivationKing` in a chat, for example: *"@ActivationKing list my 3 most recent events."*
+
+ChatGPT asks for your approval before it calls a write tool. To disconnect, open the plugin's **Settings** in ChatGPT.
 
 ## 3. What you can do
 
