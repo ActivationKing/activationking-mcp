@@ -2,13 +2,13 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.activationking/activationking",
   "title": "ActivationKing",
-  "description": "ActivationKing events, sessions, credits, event settings, white label, booth remote control, Ops.",
+  "description": "ActivationKing events, AI effects, sessions, credits, settings, white label, booth remote, Ops.",
   "websiteUrl": "https://api.activationking.com/docs",
   "repository": {
     "url": "https://github.com/activationking/activationking-mcp",
     "source": "github"
   },
-  "version": "1.5.0",
+  "version": "1.6.0",
   "remotes": [
     {
       "type": "streamable-http",

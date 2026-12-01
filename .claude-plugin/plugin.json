@@ -1,7 +1,7 @@
 {
   "name": "activationking",
-  "version": "1.5.0",
-  "description": "Connect Claude Code to your ActivationKing account: events, guest sessions, credits, event settings, white label branding, booth remote control and Ops Calendar companies, jobs, deals and job files.",
+  "version": "1.6.0",
+  "description": "Connect Claude Code to your ActivationKing account: events, AI effects (create, test, cover), guest sessions, credits, event settings, white label branding, booth remote control and Ops Calendar companies, jobs, deals and job files.",
   "author": {
     "name": "ActivationKing",
     "url": "https://activationking.com"
@@ -14,6 +14,7 @@
     "mcp",
     "events",
     "photo-booth",
+    "ai-effects",
     "crm",
     "ops-calendar"
   ],

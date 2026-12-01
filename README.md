@@ -2,7 +2,7 @@
 
 Connect your AI assistant to your [ActivationKing](https://activationking.com) account.
 
-ActivationKing runs photo booths, AI experiences and games at live events. This MCP server lets an AI agent (Claude, Cursor, and other MCP clients) read **your own** ActivationKing data, change your **event settings** and **white label branding**, **remote-control your booths**, and manage your **Ops Calendar**: look up events and guest sessions, check credits, adjust a kiosk's screen texts, colors and timings, start, pause or drive a running booth and send it a photo, create or update companies, event jobs and deals, for example to push a deal won in your CRM straight into Ops as a job, and list, download and upload a job's files, such as the after-event reels video.
+ActivationKing runs photo booths, AI experiences and games at live events. This MCP server lets an AI agent (Claude, Cursor, and other MCP clients) read **your own** ActivationKing data, **create events and build their AI effects**, change your **event settings** and **white label branding**, **remote-control your booths**, and manage your **Ops Calendar**: look up events and guest sessions, check credits, set up a new event with your own AI effect (upload a template, write the prompt, test it and set its cover), adjust a kiosk's screen texts, colors and timings, start, pause or drive a running booth and send it a photo, create or update companies, event jobs and deals, for example to push a deal won in your CRM straight into Ops as a job, and list, download and upload a job's files, such as the after-event reels video.
 
 | | |
 |---|---|
@@ -137,6 +137,8 @@ Try prompts like:
 - "List my events from last month and show the session count for each."
 - "How many prints and AI credits did the event *Summer Launch* use?"
 - "What's my AI credit balance?"
+- "Create an event called *Acme Gala*, remove the default AI effects and make an effect from this template: put the guest into the poster."
+- "Test the *Acme poster* effect, then use the result as its cover if it looks good."
 - "On the *Summer Launch* photo booth, set the AI effect screen title to *Pick your style* and turn on surprise mode."
 - "Change my white label button color to #E4007C and the app name to *Acme Booth*."
 - "Which of my booths are online right now? Pause the one at *Summer Launch*."
@@ -153,12 +155,27 @@ The authoritative, always up-to-date list with every parameter is in [llms.txt](
 | Area | Tools |
 |---|---|
 | Account | `get_account`, `get_credit_balance` |
-| Events and sessions | `list_events`, `get_event`, `get_event_stats`, `list_event_sessions`, `get_session` |
+| Events and sessions | `list_events`, `get_event`, `get_event_stats`, `list_event_sessions`, `get_session`, `create_event` (writes) |
+| AI effects (read) | `list_event_ai_effects`, `get_ai_effect_models`, `get_ai_effect`, `get_ai_effect_test_result`, `get_default_test_image` |
+| AI effects (write) | `remove_event_ai_effects`, `add_ai_effect_to_event`, `create_ai_effect`, `update_ai_effect`, `set_ai_effect_cover`, `test_ai_effect`, `set_default_test_image` |
+| Images | `upload_image` (writes), `create_image_upload_link` (writes), `get_image_upload` |
 | Event settings | `get_settings_catalog`, `get_event_settings`, `update_event_settings` (writes) |
 | White label | `get_white_label`, `update_white_label` (writes) |
 | Remote control | `list_remote_booths`, `get_remote_booth`, `send_remote_command` (writes), `upload_remote_media` (writes) |
 | Ops Calendar (read) | `ops_reference_data`, `ops_list_companies`, `ops_get_company`, `ops_list_jobs`, `ops_get_job`, `ops_get_deal`, `ops_list_job_files`, `ops_list_files` |
 | Ops Calendar (write) | `ops_save_company`, `ops_save_job`, `ops_update_deal`, `ops_delete_company`, `ops_delete_job`, `ops_upload_job_file` |
+
+How the event and AI effect tools work:
+
+- **New event:** `create_event` takes a `name` and an optional `app` (default `com.activationking.photobooth`). It starts like an event created in the app: your default event settings and, in Photo Booth, the ActivationKing default AI content (AI effects, AI motions, video effects, your default face swap gallery). The kiosk shows it after its next sync.
+- **The event's effect list:** `list_event_ai_effects` returns the effects in kiosk order. `isLibraryDefault: true` is an ActivationKing default effect (read-only), `isYours: true` your own effect (with its prompt). `remove_event_ai_effects` with `allDefaults: true` removes every default effect, or pass `effectIds`; only the link to the event is removed, not the effect. `add_ai_effect_to_event` adds an existing effect (yours or a library effect) to the end of the list.
+- **Images:** `upload_image` takes a public `https` url or base64 data with a `fileName` (JPG, PNG, HEIC or WebP, up to 30 MB) and returns an `imageId`. When the photo is on the person's device or attached in a chat, `create_image_upload_link` returns a one-time page (`uploadUrl`, valid 60 minutes) where they upload it; `get_image_upload` then reports `waiting`, `uploading`, `done` (with `imageId`) or `expired`.
+- **Models:** `get_ai_effect_models` lists the image models with credits per guest photo (`credits`), credits per test (`testCredits`), a typical generation time and notes. `provider` + `quality` select the model; the default is Nano Banana 2.1 at 1K.
+- **Your own effect:** `create_ai_effect` takes `name`, `prompt`, optional `provider` / `quality`, `referenceImageIds` (template and reference images, in order, up to 6) and `eventId` to add it to an event right away. The model always gets the **guest's photo as the first image**, then the reference images in the given order, so write the prompt in English like: *"Use the template in the second image exactly as it is. Replace the person in it with the person in the first image, keeping their face and identity."* `update_ai_effect` changes only the fields you pass (`referenceImageIds` replaces the whole list). ActivationKing library effects can't be changed (`403 read_only_effect`).
+- **Test before the event:** `test_ai_effect` generates a test image and uses the effect's test credits (a failed test is refunded). Without `testImageId` it uses the account's default test photo (`get_default_test_image` / `set_default_test_image`, shared with the app). It returns a `jobId`; `get_ai_effect_test_result` waits up to about 25 seconds (`running` means ask again) and, once `succeeded`, includes the result image so the assistant can show it to you.
+- **Cover:** until a cover is set, the first reference image is the effect's cover on the kiosk. `set_ai_effect_cover` sets it, for example from an approved test result (`fromTest: true`) or any uploaded image.
+- Typical flow: `create_event` → `remove_event_ai_effects` (`allDefaults: true`) → `create_image_upload_link` / `upload_image` (template) → `create_ai_effect` (with `eventId`) → `test_ai_effect` → `get_ai_effect_test_result` → adjust with `update_ai_effect` and test again → `set_ai_effect_cover`.
+- The REST equivalents are under *Events*, *AI effects* and *Images* in the [OpenAPI](https://api.activationking.com/openapi/v1.json) (`POST /v1/events`, `/v1/events/{id}/ai-effects`, `/v1/ai-effects`, `/v1/images`).
 
 How the event settings tools work:
 
@@ -210,7 +227,7 @@ How the Ops file tools work:
 - Treat your API key like a password. Never commit it, paste it into shared configs or put it in a prompt.
 - Prefer environment variables (as in the examples above).
 - If a key leaks, revoke it at [activationking.com/dashboard/api-keys](https://activationking.com/dashboard/api-keys) and create a new one.
-- Review write actions (create, update, delete) before approving them in your client.
+- Review write actions (create, update, delete) before approving them in your client. AI effect tests (`test_ai_effect`) spend credits.
 
 ## Support
 

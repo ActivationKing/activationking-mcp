@@ -1,6 +1,6 @@
 ---
 name: activationking
-description: Use the ActivationKing MCP tools to read the user's events, guest sessions, stats and credits, to read or change event settings (kiosk screen texts, colors, timings, AI and sharing options) and white label branding, to remote-control a running booth (start, pause, resume, pick choices, fill forms, send it a photo or video), to read or write Ops Calendar companies, event jobs and deals (for example importing a deal from a CRM as an Ops job), and to list, download or upload a job's files (reels / after-event videos, setup photos, branding, documents). Use when the user mentions ActivationKing, their events or sessions, AI credits, event or kiosk settings, white label or branding, controlling or driving a booth remotely, Ops Calendar, or wants to push jobs, clients or deals into Ops, or get or attach Ops job files.
+description: Use the ActivationKing MCP tools to read the user's events, guest sessions, stats and credits, to create events and build their AI effects (upload a template or reference photo, write the prompt, test it, set the cover), to read or change event settings (kiosk screen texts, colors, timings, AI and sharing options) and white label branding, to remote-control a running booth (start, pause, resume, pick choices, fill forms, send it a photo or video), to read or write Ops Calendar companies, event jobs and deals (for example importing a deal from a CRM as an Ops job), and to list, download or upload a job's files (reels / after-event videos, setup photos, branding, documents). Use when the user mentions ActivationKing, their events or sessions, creating an event, AI effects, effect templates or prompts, testing an effect, AI credits, event or kiosk settings, white label or branding, controlling or driving a booth remotely, Ops Calendar, or wants to push jobs, clients or deals into Ops, or get or attach Ops job files.
 ---
 
 # ActivationKing
@@ -18,8 +18,31 @@ The `activationking` MCP server exposes the user's own ActivationKing data. Full
 - Events: `list_events` (newest first; pass `nextCursor` back as `cursor` to page), `get_event`, `get_event_stats`.
 - Guest visits: `list_event_sessions`, `get_session` (with result photo/video links).
 - Credits: `get_credit_balance`.
+- AI effects: `list_event_ai_effects`, `get_ai_effect`, `get_ai_effect_models`, `get_default_test_image`; see *Events and AI effects* below.
 - Ops: `ops_list_companies`, `ops_get_company`, `ops_list_jobs` (optional `from`/`to` in UTC), `ops_get_job`, `ops_get_deal`.
 - Ops files: `ops_list_job_files` (one job) and `ops_list_files` (change feed across all jobs); see *Ops files* below.
+
+## Events and AI effects
+
+Typical flow when the user wants to prepare an event with their own effect:
+
+1. `create_event(name, app?)` (**confirm first**). The event starts with the user's default settings and, in Photo Booth, the ActivationKing default AI content (`defaultsAdded` says what was added).
+2. If the user wants only their own effects: `remove_event_ai_effects(eventId, allDefaults: true)` (**confirm first**). Only the links are removed; the effects aren't deleted and can be added back with `add_ai_effect_to_event`.
+3. Get the template / reference images as `imageId`s:
+   - A public `https` url or base64 you already have: `upload_image` (JPG, PNG, HEIC, WebP, up to 30 MB; local or private-network urls are refused).
+   - A photo attached in the chat or on the user's device that you can't pass as url/base64: `create_image_upload_link`, show the user `uploadUrl` (one-time, 60 minutes), ask them to say when it's done, then `get_image_upload(uploadId)` until `status: "done"` gives `imageId`. Don't poll in a tight loop; `expired` means create a new link.
+4. `create_ai_effect(name, prompt, referenceImageIds, eventId)` (**confirm first**). Check `get_ai_effect_models` if the user cares about cost or speed: show `credits` (per guest photo at the event) and `testCredits`; default model is NanoBananaV21 1K. Never invent a `provider` / `quality`.
+5. `test_ai_effect(effectId, testImageId?)` (**confirm first**: it spends `testCredits`; a failed test is refunded). Without `testImageId` the account's default test photo is used; if `get_default_test_image` has none, ask the user for a guest-like photo (step 3) and pass it, or save it with `set_default_test_image` if they want it as the default (it is shared with the app).
+6. `get_ai_effect_test_result(jobId)`: waits up to ~25 s; `running` means call it again. On `succeeded` the result image is in the reply: show it and ask whether to keep the effect or change the prompt. On `failed` tell the user the `message`.
+7. To refine: `update_ai_effect` (only the given fields change; `referenceImageIds` replaces the whole list), then test again. Don't run tests in a loop without the user looking at each result.
+8. When the user approves a result: `set_ai_effect_cover(effectId, imageId of the result, fromTest: true)`. Until a cover is set, the first reference image is the cover.
+
+Writing the prompt:
+
+- The model always receives the **guest's photo as the first image**, then `referenceImageIds` in the given order. Refer to them that way, e.g. *"Use the template in the second image exactly as it is. Replace the person in it with the person in the first image, keeping their face and identity."*
+- Write it in English. Say what must stay the same (layout, text, logos, colors of the template) and what changes (the person, pose, outfit...).
+- ActivationKing library effects (`isLibraryDefault: true`) are read-only (`403 read_only_effect`): to change one, create your own effect instead.
+- The kiosk picks up new or changed effects on its next sync.
 
 ## Event settings
 
@@ -77,6 +100,7 @@ The `activationking` MCP server exposes the user's own ActivationKing data. Full
 - `403 operator_disabled`: operator control is off for the booth's event.
 - `409 booth_offline` / `booth_moved` / `not_waiting_for_media`: the booth is offline (or connected to another environment, such as a test build), moved to another event, or isn't asking for media; read the booth again.
 - `504 booth_timeout` / `502 booth_unreachable`: the booth didn't answer in time. Read the screen before trying again; the command may have run. If the screen (`stateVersion`) didn't change and a second try also times out, stop and tell the user the booth isn't responding (check that the app is open, on the current release and connected to the live service; an old `lastUpdatedAt` is a hint) instead of retrying.
+- `403 read_only_effect`: an ActivationKing library effect can't be changed; create the user's own effect instead.
 - `400 invalid_request` / `invalid_cursor` (Ops files): a parameter is wrong or the cursor is no longer valid; start the feed again from `since`.
 - `400 invalid_file` / `wrong_media_type` / `upload_rejected`, `502 upload_failed`: the media file couldn't be used (no url or base64, bad url, content isn't a valid image or video, wrong type for the request, too large).
 - `400 action_not_available` / `invalid_choice` / `invalid_fields`: the command doesn't match the current screen; the message lists what is valid. Read the screen and pick from it.
