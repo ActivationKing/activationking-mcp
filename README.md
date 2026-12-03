@@ -213,7 +213,7 @@ How the remote control tools work:
 
 How the Ops tools work:
 
-- **Organization:** Ops tools take an `organizationId`. Call `get_account` to see the organizations you belong to.
+- **Organization:** Ops tools take an `organizationId`. Call `get_account` to see which account you are signed in as (email, name) and the organizations you belong to.
 - **Reference values:** phases, event and venue types, member ids, products and deal statuses come from `ops_reference_data`.
 - **Sync from your CRM without duplicates:** pass `externalSource` + `externalId` (your system's id) to `ops_save_company` / `ops_save_job`. The first call creates the record; later calls with the same pair update it.
 - **Partial updates:** only the fields you pass change.

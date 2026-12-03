@@ -9,7 +9,7 @@ The `activationking` MCP server exposes the user's own ActivationKing data. Full
 
 ## Start here
 
-1. Call `get_account` first. It returns account totals and the **organizations** the user belongs to. Every `ops_*` tool needs an `organizationId` from this list.
+1. Call `get_account` first. It returns which account the user is signed in as (email, name), account totals and the **organizations** the user belongs to. If the email is not the account the user expects, ask them to reconnect with the right account before changing anything. Every `ops_*` tool needs an `organizationId` from this list.
    - If the user belongs to several organizations and hasn't said which one, ask.
 2. For any Ops write, call `ops_reference_data` (for that organization) to get valid phase slugs, event and venue types, member ids (`responsibleUserIds`), product ids and deal status ids. Never invent these values.
 
