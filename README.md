@@ -2,7 +2,7 @@
 
 Connect your AI assistant to your [ActivationKing](https://activationking.com) account.
 
-ActivationKing runs photo booths, AI experiences and games at live events. This MCP server lets an AI agent (Claude, Cursor, and other MCP clients) read **your own** ActivationKing data, **create events and build their AI effects**, change your **event settings** and **white label branding**, **remote-control your booths**, and manage your **Ops Calendar**: look up events and guest sessions, check credits, set up a new event with your own AI effect (upload a template, write the prompt, test it and set its cover), adjust a kiosk's screen texts, colors and timings, start, pause or drive a running booth and send it a photo, create or update companies, event jobs and deals, for example to push a deal won in your CRM straight into Ops as a job, and list, download and upload a job's files, such as the after-event reels video.
+ActivationKing runs photo booths, AI experiences and games at live events. This MCP server lets an AI agent (Claude, Cursor, and other MCP clients) read **your own** ActivationKing data, **create events and build their AI effects**, change your **event settings** and **white label branding**, **remote-control your booths** (and set up a signed-in device from scratch with Remote Admin), and manage your **Ops Calendar**: look up events and guest sessions, check credits, set up a new event with your own AI effect (upload a template, write the prompt, test it and set its cover), adjust a kiosk's screen texts, colors and timings, start, pause or drive a running booth and send it a photo, create or update companies, event jobs and deals, for example to push a deal won in your CRM straight into Ops as a job, and list, download and upload a job's files, such as the after-event reels video.
 
 | | |
 |---|---|
@@ -171,6 +171,7 @@ The authoritative, always up-to-date list with every parameter is in [llms.txt](
 | Event settings | `get_settings_catalog`, `get_event_settings`, `update_event_settings` (writes) |
 | White label | `get_white_label`, `update_white_label` (writes) |
 | Remote control | `list_remote_booths`, `get_remote_booth`, `send_remote_command` (writes), `upload_remote_media` (writes) |
+| Remote Admin (device setup) | `select_event` (writes), `sync_booth` (writes), `get_booth_screenshot` |
 | Ops Calendar (read) | `ops_reference_data`, `ops_list_companies`, `ops_get_company`, `ops_list_jobs`, `ops_get_job`, `ops_get_deal`, `ops_list_job_files`, `ops_list_files` |
 | Ops Calendar (write) | `ops_save_company`, `ops_save_job`, `ops_update_deal`, `ops_delete_company`, `ops_delete_job`, `ops_upload_job_file` |
 
@@ -209,7 +210,18 @@ How the remote control tools work:
 - **Follow the session:** the screen and each `list_remote_booths` row carry `sessionId`, the running booth session (`null` on the welcome screen and until the booth first syncs the session, usually within a few seconds). Pass it to `get_session` to follow the session while it runs (`status: "in_progress"`) and to get the result photos and videos when it completes. With older booth app versions that don't fill `sessionId`, the last segment of the `shareUrl` shown at the end is the session id.
 - **Requirements:** only the account that runs the booth can control it (organization members can't). Operator control must be on for the event (`403 operator_disabled` otherwise); turn it on in the booth app under *Settings > Run > Remote Control > Operator control*, with the event selected. The booth must be online and connected to the live service (`409 booth_offline` otherwise; a booth running a test build shows as offline).
 - **Missing fields:** fields whose value is `null` are left out of the JSON (for example `sessionId` or `eventName`); treat a missing field as `null`.
-- The REST equivalents are under *Remote control* in the [OpenAPI](https://api.activationking.com/openapi/v1.json) (`/v1/remote/booths`).
+How Remote Admin works (setting up a signed-in device from scratch, before any event is selected):
+
+- **Turn it on first:** Remote Admin is off by default. The account owner turns it on at [activationking.com/dashboard/user-settings](https://activationking.com/dashboard/user-settings) (`403 remote_admin_disabled` otherwise). The device also needs a booth app version with Remote Admin support.
+- **Find the device:** a signed-in device with Remote Admin on appears in `list_remote_booths` with `admin: true`, `deviceName`, `appVersion` and `adminEnabled`, even when no event is selected (`eventId` empty). Address it with its `boothId`.
+- **Select an event:** `select_event` puts an event on the device: if the device doesn't have it yet, it is imported from the cloud first, then selected and synced. Typical flow: `create_event` → settings and AI effects → `select_event` → `get_booth_screenshot` to check it visually.
+- **Sync after changes:** `sync_booth` makes the device pick up changes now (`kind`: `event`, `templates`, `aiassets`, `whitelabel` or `all`), for example after `update_event_settings`.
+- **Long commands:** `select_event` and `sync_booth` wait about 50 seconds. `status: "pending"` means the device is still working: don't send the command again, read `get_remote_booth` later and look for the same `commandId` in `recentCommands` (the last 10 commands). Selecting the same event again while it is importing joins the running import.
+- **See the screen:** `get_booth_screenshot` returns the device screen as an image (up to 1280 px) and its url (deleted after 72 hours). It also works during a guest session; every screenshot is written to the audit log.
+- **Settings pages, run and stop:** on a Remote Admin device, `send_remote_command` goes to the admin channel: `admin.navigate` (`settings.menu` or `settings.<page>`), `admin.runApp`, `admin.stopApp`, and the actions, choices and fields of the Settings screen read with `get_remote_booth`. Event settings are not edited on the device; use `update_event_settings`, then `sync_booth`.
+- **Requirements:** only the account signed in on the device can manage it. Another account's device returns `404 booth_not_found`, the same as a device that doesn't exist. The device must be online and connected to the live service (`409 booth_offline`). All Remote Admin commands are recorded in an audit log.
+
+- The REST equivalents are under *Remote control* in the [OpenAPI](https://api.activationking.com/openapi/v1.json) (`/v1/remote/booths`, Remote Admin: `/v1/remote/booths/{boothId}/admin/select-event`, `/sync`, `/screenshot`, `/command`).
 
 How the Ops tools work:
 
