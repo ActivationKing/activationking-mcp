@@ -170,6 +170,7 @@ The authoritative, always up-to-date list with every parameter is in [llms.txt](
 | Templates (print layouts) | `list_templates`, `get_template`, `create_template` (writes), `set_template_overlay` (writes), `set_template_layer` (writes), `remove_template_from_event` (writes) |
 | Face swap galleries | `list_face_swap_galleries`, `get_face_swap_gallery`, `list_event_face_swap_galleries`, `create_face_swap_gallery` (writes), `add_face_swap_target` (writes), `remove_face_swap_target` (writes), `add_face_swap_gallery_to_event` (writes), `remove_face_swap_gallery_from_event` (writes) |
 | AI videos | `list_ai_video_library`, `list_event_ai_videos`, `add_ai_video_to_event` (writes), `remove_ai_video_from_event` (writes) |
+| Spin Wheel | `list_wheel_slices`, `set_wheel_slices` (writes), `add_wheel_slice` (writes), `update_wheel_slice` (writes), `remove_wheel_slice` (writes) |
 | Images | `upload_image` (writes), `create_image_upload_link` (writes), `get_image_upload` |
 | Event settings | `get_settings_catalog`, `get_event_settings`, `update_event_settings` (writes), `set_session_playlist` (writes), `set_survey_form` (writes) |
 | White label | `get_white_label`, `update_white_label` (writes) |
@@ -193,9 +194,17 @@ How the event and AI effect tools work:
 - **AI videos:** `list_ai_video_library` lists your own and ActivationKing library content by `kind`: `aimotion` (a video made from the guest's photo) or `videotoaivideo` (re-imagines the guest's video). `add_ai_video_to_event` / `remove_ai_video_from_event` / `list_event_ai_videos` manage an event's list. Generation is charged when a guest uses it on the booth.
 - The REST equivalents are under *Events*, *AI effects*, *Images*, *Templates*, *Face swap* and *AI videos* in the [OpenAPI](https://api.activationking.com/openapi/v1.json) (`POST /v1/events`, `/v1/events/{id}/ai-effects`, `/v1/ai-effects`, `/v1/images`, `/v1/events/{id}/templates`, `/v1/templates`, `/v1/face-swap/galleries`, `/v1/events/{id}/face-swap-galleries`, `/v1/ai-videos/{kind}/library`, `/v1/events/{id}/ai-videos/{kind}`).
 
+How the Spin Wheel tools work:
+
+- **Flow:** `create_event` with `app: com.activationking.spinwheel` → `set_wheel_slices` → `update_event_settings` (Spin Wheel catalog).
+- **The wheel:** `list_wheel_slices` returns the slices in order: `label`, `weight` (chance), prize `code`, `stock` (0 = unlimited), `noPrize` (try again), `value`, `color` (null = palette), voucher pool and slice image.
+- **Set it first:** a new event has no saved slice list (the kiosk shows its built-in set until then). `set_wheel_slices` sets the whole wheel at once (4–12 slices, in order); pass an existing slice's `id` to keep its id, voucher counts and image; slices left out are removed with their images.
+- **One slice:** `add_wheel_slice` adds one at the end (`label` up to 30 characters, `|` breaks the line; `weight` ≥ 1; `color` `#RRGGBB`; `imageId` an uploaded image shown on the slice; `vouchers` a shop voucher pool `[{shop, offer, code, stock}]`). `update_wheel_slice` changes only the fields you pass (`color: ""` back to the palette, `imageId: ""` removes the image, `vouchers` replaces the pool; keep voucher ids to keep their counts). `remove_wheel_slice` removes a slice with its image; a wheel keeps at least 4 slices.
+- The REST equivalents are `/v1/events/{id}/wheel-slices` in the [OpenAPI](https://api.activationking.com/openapi/v1.json).
+
 How the event settings tools work:
 
-- **Catalog first:** `get_settings_catalog` lists the settings an app allows through the API, with type (boolean, integer, number, string, color, enum), default, range or allowed values and a description. The full list is also in [llms-full.txt](https://api.activationking.com/llms-full.txt) under *Event settings catalog*. Currently available for the Photo Booth app (`com.activationking.photobooth`); other apps return `settings_not_supported`.
+- **Catalog first:** `get_settings_catalog` lists the settings an app allows through the API, with type (boolean, integer, number, string, color, enum), default, range or allowed values and a description. The full list is also in [llms-full.txt](https://api.activationking.com/llms-full.txt) under *Event settings catalog*. Currently available for Photo Booth (`com.activationking.photobooth`) and Spin Wheel (`com.activationking.spinwheel`: wheel model and colors, button, layout, texts, rules); other apps return `settings_not_supported`. In Spin Wheel, changing `SwWheelModel` resets the custom wheel colors to the model's defaults.
 - **Read:** `get_event_settings` returns an event's current values; `isSet: false` means the kiosk uses the default.
 - **Change only what you pass:** `update_event_settings` takes `{ "Key": value }` pairs; `null` resets a key to its default. If any value is invalid (`invalid_setting`), nothing is saved.
 - **File settings** (type `file`: screen backgrounds, logo, watermark, music): pass the media id of an image, video or audio in your account (upload it first, e.g. with `create_image_upload_link`) or `{fileId, enabled}`. The kiosk downloads the files on its next sync.
