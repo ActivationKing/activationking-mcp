@@ -16,7 +16,8 @@ The `activationking` MCP server exposes the user's own ActivationKing data. Full
 ## Reading
 
 - Events: `list_events` (newest first; pass `nextCursor` back as `cursor` to page), `get_event`, `get_event_stats`.
-- Guest visits: `list_event_sessions`, `get_session` (with result photo/video links).
+- Guest visits: `list_event_sessions`, `get_session` (with result photo/video links and `payment`: `paymentMethod` qr/card/accessCode, `sessionPricePaid`, `printPaidCount`, `printSpentCount`).
+- Account-wide settings (Remote Admin on/off, prints per free-use code, whether a code is set): `get_account_settings` (read-only; the owner changes them at https://activationking.com/dashboard/user-settings; the code itself is never shown).
 - Credits: `get_credit_balance`.
 - AI effects: `list_event_ai_effects`, `get_ai_effect`, `get_ai_effect_models`, `get_default_test_image`; see *Events and AI effects* below.
 - Ops: `ops_list_companies`, `ops_get_company`, `ops_list_jobs` (optional `from`/`to` in UTC), `ops_get_job`, `ops_get_deal`.
@@ -56,7 +57,7 @@ Writing the prompt:
 
 ## Event settings
 
-- Call `get_settings_catalog` (with the event's app, e.g. `com.activationking.photobooth`) before any change. Use only keys from the catalog and values of the catalog type and range; never guess a key from its name.
+- Call `get_settings_catalog` (with the event's app, e.g. `com.activationking.photobooth`; default Photo Booth; optional `group` such as `Payment`, `Colors`, `Microsite` to narrow it) before any change. Use only keys from the catalog and values of the catalog type and range; never guess a key from its name.
 - Read the current values with `get_event_settings` (`isSet: false` = the kiosk uses the default) and show the user the old and new value of each key before writing.
 - **Confirm before `update_event_settings`.** Pass only the keys to change; `null` resets a key to its default. If any value is invalid the whole call is rejected (`invalid_setting`) and nothing is saved: fix the value and resend.
 - `settings_not_supported`: the event's app has no settings catalog yet (Photo Booth and Spin Wheel have one).
@@ -66,6 +67,7 @@ Writing the prompt:
 - New wheel event: `create_event(name, app: "com.activationking.spinwheel")` (**confirm**) → `set_wheel_slices(eventId, slices)` (**confirm**; 4-12 slices in wheel order, the event has no saved list until then) → `get_settings_catalog(app: "com.activationking.spinwheel")` + `update_event_settings` for the wheel model, colors, button, layout, texts and rules.
 - Read the wheel with `list_wheel_slices` before changing it. Slice fields: `label` (max 30 chars, `|` = line break), `weight` (relative chance, >= 1), `code`, `stock` (0 = unlimited), `noPrize` (try again), `value`, `color` (`#RRGGBB`, null = palette), `imageId`, `vouchers` (`[{shop, offer, code, stock}]`).
 - `set_wheel_slices` replaces the whole wheel: include existing slices with their `id` to keep their voucher counts and images; left-out slices are deleted with their images. For one change prefer `update_wheel_slice` (only given fields change; `color: ""` = palette, `imageId: ""` = no image) or `add_wheel_slice`. `remove_wheel_slice` (**confirm**) keeps at least 4 slices.
+- Email check before spinning: `SwIdentityValidation` (QR + email code), `SwIdentityRepeatPolicy` (`allow` / `noprize` / `block` for a repeated email), `SwIdentityIdleSeconds`, `Identity*` texts. Text outline: `UIColorsTextOutlineWidth` / `UIColorsTextOutlineColor`.
 - Useful Spin Wheel settings (read the catalog for the full list and ranges): `SwWinRate` (target win %, sets no-prize slice weights automatically), `SwDailyStockDays` + `SwDailyStockStart` (yyyy-MM-dd; spreads prize stock over event days), `SwSkipCta`, `SwWheelButtonHidden`, `SwWheelIconPlacement` (`inner`/`outer`), `SwWheelHubImage` (file), `SwWheelSliceLabelColor2`, `WinCloseButton`, `WinTicketId` / `WinTicketIdEnabled`.
 - Changing `SwWheelModel` (`gala`, `minimal`, `neon`, `carnival`, `marquee`, `festival`) resets custom wheel colors to the model's defaults: warn the user, and set colors in the same request if they want to keep them.
 - The kiosk applies the change on its next sync, not instantly.
@@ -108,7 +110,7 @@ Writing the prompt:
 - **`select_event`, `sync_booth` and `run_app` can take minutes.** They wait about 50 s; `status: "pending"` is not a failure. Do **not** send them again: read `get_remote_booth` later and find the same `commandId` in `recentCommands` (`done` / `failed` with `data`). Selecting the same event again only joins the running import.
 - `get_booth_screenshot` returns the image itself plus a url (deleted after 72 h). It may show a guest's photo during a session; screenshots are recorded in an audit log, so take them only when they help the user, not in a loop.
 - `run_app` opens the guest flow for the selected event (`this app has no run mode` on apps without one). `stop_app` returns the device to Settings and **ends a running guest session**; `already in settings` means nothing had to change.
-- `navigate` opens a Settings screen: `screen` = `settings.menu` or `settings.<page>` (`dashboard`, `events`, `eventsettings`, `templates`, `glambot`, `screenDesign`, `aiassets`, `session`, `sharing`, `printsettings`, `remotecontrol`, `badgescanning`, `whitelabeling`, `devicesettings`, `usersettings`). An unknown screen fails and lists the screens the device knows; follow with `get_booth_screenshot`.
+- `navigate` opens a Settings screen: `screen` = `settings.menu`, `settings.<page>` or `settings.<page>.<tab>` (where supported, e.g. `settings.session.payments`); pages: (`dashboard`, `events`, `eventsettings`, `templates`, `glambot`, `screenDesign`, `aiassets`, `session`, `sharing`, `printsettings`, `remotecontrol`, `badgescanning`, `whitelabeling`, `devicesettings`, `usersettings`). An unknown screen fails and lists the screens the device knows; follow with `get_booth_screenshot`.
 - For the actions/choices/fields of a Settings screen, read `get_remote_booth` and use `send_remote_command` (admin channel on a Remote Admin device). **Confirm `run_app`, `stop_app` and `select_event` first**: they change what the device shows, possibly in front of guests. Event settings are changed with `update_event_settings`, not on the device.
 - Only the account signed in on the device can manage it; another account's device is `404 booth_not_found` (same as a missing device). Don't guess other booth ids.
 
