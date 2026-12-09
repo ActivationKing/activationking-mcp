@@ -8,7 +8,7 @@
     "url": "https://github.com/activationking/activationking-mcp",
     "source": "github"
   },
-  "version": "1.13.2",
+  "version": "1.13.3",
   "remotes": [
     {
       "type": "streamable-http",
