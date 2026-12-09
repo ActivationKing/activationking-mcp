@@ -83,7 +83,8 @@ Writing the prompt:
 - `get_white_label` / `update_white_label` take an optional `app` (default `com.activationking.photobooth`). `Enabled`, `AppName` and `HidePromoSections` are per app; `MicrositeEnabled`, the colors and the texts are shared by all of the user's apps, so say so when changing them; if the user wants it for one event only, use the event's `EventMicroSite*` settings instead.
 - **Confirm before `update_white_label`**, listing old and new values. Pass only the fields to change.
 - Colors: `"#RRGGBB"` for solid, or `{color1, color2, color3, fillType: "Solid"|"Gradient", gradientType: "Linear"|"Radial", lineerGradientAngle}`. `null` clears a color or text.
-- Logos, background media and the custom domain can't be changed through the API; tell the user to change them in the app.
+- Logos and background: `WebsiteLogo`, `BackgroundMedia` (image or video), `AppLogo`, `AppSquareLogo`. Upload the file first (`upload_image` / `create_image_upload_link`) and pass its `imageId` (or a video id for `BackgroundMedia`); `null` removes it. `get_white_label` shows them as `{id, type, url}`; show the user the current image before replacing it, and **confirm**.
+- The custom domain can't be changed through the API; tell the user to change it in the app.
 - `403 white_label_not_allowed`: the user's plan doesn't include white label. Apps pick up changes within about 5 minutes.
 
 ## Remote control (driving a live booth)

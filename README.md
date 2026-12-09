@@ -223,7 +223,9 @@ How the white label tools work:
 
 - `get_white_label` / `update_white_label` take an optional `app` (default `com.activationking.photobooth`). App fields (`Enabled`, `AppName`, `HidePromoSections`) are per app; microsite fields (`MicrositeEnabled`, colors, `TitleText`, `CopyrightText`, `CompanyNameText`) are shared by all your apps. For a single event with different branding, use the event's `EventMicroSite*` settings instead (see *Per-event share page branding* above).
 - **Colors:** a hex string `#RRGGBB` for a solid color, or an object `{color1, color2, color3, fillType: Solid|Gradient, gradientType: Linear|Radial, lineerGradientAngle}` for a gradient. `null` clears a color or text.
-- Needs a plan that includes white label (`403 white_label_not_allowed` otherwise). Logos, background media and the custom domain are changed in the app, not through the API.
+- Needs a plan that includes white label (`403 white_label_not_allowed` otherwise).
+- **Images:** `WebsiteLogo`, `BackgroundMedia`, `AppLogo` and `AppSquareLogo` take an `imageId` from `upload_image` / `create_image_upload_link` (`BackgroundMedia` also takes a video id); `null` removes the image. Only files of your own account can be used. `get_white_label` returns them as type `media`: `{id, type: image|video, url}`.
+- The custom domain is changed in the app, not through the API.
 - Apps pick up the change within about **5 minutes**.
 
 How the remote control tools work:
