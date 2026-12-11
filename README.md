@@ -177,7 +177,8 @@ The authoritative, always up-to-date list with every parameter is in [llms.txt](
 | Event settings | `get_settings_catalog`, `get_event_settings`, `update_event_settings` (writes), `set_session_playlist` (writes), `get_survey_form`, `set_survey_form` (writes) |
 | White label | `get_white_label`, `update_white_label` (writes) |
 | Remote control | `list_remote_booths`, `get_remote_booth`, `send_remote_command` (writes), `upload_remote_media` (writes) |
-| Remote Admin (device setup) | `select_event` (writes), `sync_booth` (writes), `run_app` (writes), `stop_app` (writes), `navigate` (writes), `get_booth_screenshot` |
+| Remote Admin (device setup) | `select_event` (writes), `sync_booth` (writes), `run_app` (writes), `stop_app` (writes), `navigate` (writes), `get_booth_screenshot`, `get_robot_status`, `test_robot_movement` (writes) |
+| Glambot (robot arm) | `get_glambot_movements`, `update_glambot_movement` (writes) |
 | Ops Calendar (read) | `ops_reference_data`, `ops_list_companies`, `ops_get_company`, `ops_list_jobs`, `ops_get_job`, `ops_get_deal`, `ops_list_job_files`, `ops_list_files` |
 | Ops Calendar (write) | `ops_save_company`, `ops_save_job`, `ops_update_deal`, `ops_delete_company`, `ops_delete_job`, `ops_upload_job_file` |
 
@@ -254,9 +255,17 @@ How Remote Admin works (setting up a signed-in device from scratch, before any e
 - **Run and stop:** `run_app` leaves the Settings screens and opens the guest flow for the selected event (apps without a guest flow answer `this app has no run mode`); it waits about 50 seconds like `select_event`. `stop_app` ends the guest flow and returns to Settings; a running guest session is ended, and a device already in Settings answers `done` with reason `already in settings`.
 - **Settings pages:** `navigate` opens a Settings screen: `screen` is `settings.menu`, `settings.<page>` or `settings.<page>.<tab>` where the page has tabs (for example `settings.session.payments` opens Access & Payments); pages: (`dashboard`, `events`, `eventsettings`, `templates`, `glambot`, `screenDesign`, `aiassets`, `session`, `sharing`, `printsettings`, `remotecontrol`, `badgescanning`, `whitelabeling`, `devicesettings`, `usersettings`). An unknown screen fails and the result lists the screens the device knows. Check the result with `get_booth_screenshot`.
 - **Admin screen actions:** on a Remote Admin device, `send_remote_command` goes to the admin channel: the actions, choices and fields of the Settings screen read with `get_remote_booth` (`admin.navigate`, `admin.runApp` and `admin.stopApp` also work there). Event settings are not edited on the device; use `update_event_settings`, then `sync_booth`.
+- **Glambot robot:** `get_robot_status` reads the robot next to the booth without moving it (`robotConnected`, `robotType`, `robotIp`, `robotBusy`, `robotMovements`). `test_robot_movement` runs one movement once as a test: `movementId` `M1` (half circle), `M2` (zig zag), `M3` (circle) or `M4` (zoom in) for Dobot / Kuka, or `table:<id>` for a Fairino FR5 table movement (listed by `get_robot_status`). **The robot arm moves physically:** make sure nobody is within its reach. It works only while the device is in the Settings screens (`app_running` otherwise: call `stop_app` first); other errors are `robot_not_connected`, `robot_busy`, `unknown_movement` and `no_robot`. It finishes when the movement is done (`durationMs`).
 - **Requirements:** only the account signed in on the device can manage it. Another account's device returns `404 booth_not_found`, the same as a device that doesn't exist. The device must be online and connected to the live service (`409 booth_offline`). All Remote Admin commands are recorded in an audit log.
 
 - The REST equivalents are under *Remote control* in the [OpenAPI](https://api.activationking.com/openapi/v1.json) (`/v1/remote/booths`, Remote Admin: `/v1/remote/booths/{boothId}/admin/select-event`, `/sync`, `/screenshot`, `/command`).
+
+How the Glambot tools work:
+
+- `get_glambot_movements` returns a Photo Booth event's four robot movements (Dobot / Kuka): `M1` half circle, `M2` zig zag, `M3` circle, `M4` zoom in. Each has `speed` (10–100 %), `jointOffsets` (6 axes in degrees, added to every point) and `waypoints` (`[{joints, speedJ, accJ, dwellMs}]`; `null` = the factory table). A Fairino FR5 uses its own movement table instead.
+- `update_glambot_movement` changes one movement; only the fields you pass change. `waypoints` replaces all points (1–50; joints -360..360 degrees; `speedJ` / `accJ` 1–100 or `null`; `dwellMs` 0–60000); `resetWaypoints: true` goes back to the factory table. **The robot arm follows these points physically:** check its reach and the space around the booth. The booth picks up the change on its next sync; try it with `test_robot_movement` on a Remote Admin device.
+- The robot type, robot IP addresses, movement labels and speeds are event settings in the Photo Booth catalog's *Glambot* group (`SelectedRobot`, `RobotIpAddress1`–`4`, `Glambot*Text`, `GlambotM1Speed`–`M4Speed`), changed with `update_event_settings`. A wrong robot type or IP means the booth can't connect to the robot.
+- The REST equivalents are `GET /v1/events/{eventId}/glambot/movements` and `PATCH /v1/events/{eventId}/glambot/movements/{movementId}` in the [OpenAPI](https://api.activationking.com/openapi/v1.json).
 
 How the Ops tools work:
 
